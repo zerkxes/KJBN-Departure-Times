@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+        <title>KJBN Departure Times</title>
+
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+
+        <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        #controls {
+            position: absolute;
+            z-index: 1000;
+
+            top: 15px;
+            left: 15px;
+            right: 15px;
+
+            max-width: 600px;
+            margin: auto;
+
+            background: white;
+            padding: 12px;
+
+            border-radius: 8px;
+
+            box-shadow:
+                0 2px 10px rgba(0, 0, 0, 0.25);
+        }
+
+        #status {
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        #status.error {
+            color: #b00020;
+        }
+
+        #status.success {
+            color: #126b2e;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            border: none;
+            border-radius: 5px;
+
+            padding: 9px 14px;
+
+            cursor: pointer;
+
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        #pickLocationButton {
+            background: #1976d2;
+            color: white;
+        }
+
+        #pickLocationButton.active {
+            background: #d32f2f;
+        }
+
+        #useGeolocationButton {
+            background: #eeeeee;
+            color: #222;
+        }
+                .radius-control {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+
+            font-size: 14px;
+        }
+
+        .radius-control label {
+            font-weight: 600;
+        }
+
+        .radius-control input {
+            width: 80px;
+
+            padding: 8px;
+
+            border: 1px solid #ccc;
+            border-radius: 5px;
+
+            font-size: 14px;
+        }
+
+        .radius-control span {
+            color: #555;
+        }
+
+        #updateRadiusButton {
+            background: #388e3c;
+            color: white;
+        }
+        .user-marker {
+            background: #1976d2;
+
+            border: 3px solid white;
+            border-radius: 50%;
+
+            width: 20px;
+            height: 20px;
+
+            box-shadow:
+                0 0 0 2px #1976d2,
+                0 2px 5px rgba(0, 0, 0, 0.4);
+        }
+
+        .manual-marker {
+            background: #e53935;
+
+            border: 3px solid white;
+            border-radius: 50%;
+
+            width: 20px;
+            height: 20px;
+
+            box-shadow:
+                0 0 0 2px #e53935,
+                0 2px 5px rgba(0, 0, 0, 0.4);
+        }
+
+        #stopsPanel {
+            position: absolute;
+            z-index: 1000;
+
+            left: 15px;
+            bottom: 15px;
+
+            width: 420px;
+            max-width: calc(100% - 30px);
+
+            max-height: 65vh;
+
+            background: white;
+
+            border-radius: 10px;
+
+            box-shadow:
+                0 3px 15px rgba(0, 0, 0, 0.3);
+
+            overflow: hidden;
+
+            display: none;
+        }
+
+
+        #panelHeader {
+            background: #1976d2;
+            color: white;
+
+            padding: 14px 16px;
+
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+
+            cursor: pointer;
+        }
+
+        #panelTitle {
+            font-size: 17px;
+            font-weight: bold;
+        }
+
+        #panelSubtitle {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-top: 3px;
+        }
+
+        #closePanel {
+            font-size: 20px;
+            cursor: pointer;
+            padding: 2px 5px;
+        }
+
+
+        #stopsContent {
+            overflow-y: auto;
+            max-height: calc(65vh - 65px);
+        }
+
+        .stop-card {
+            padding: 14px 16px;
+
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .stop-card:last-child {
+            border-bottom: none;
+        }
+
+
+        .stop-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+
+            gap: 10px;
+
+            margin-bottom: 8px;
+        }
+
+
+        .stop-name {
+            font-size: 16px;
+            font-weight: bold;
+            color: #222;
+        }
+
+
+        .stop-distance {
+            white-space: nowrap;
+
+            color: #666;
+
+            font-size: 12px;
+
+            background: #f1f1f1;
+
+            padding: 4px 7px;
+
+            border-radius: 10px;
+        }
+
+        .arrival {
+            display: flex;
+            align-items: center;
+
+            gap: 10px;
+
+            padding: 9px 0;
+
+            border-top: 1px solid #eeeeee;
+        }
+
+
+        .line-number {
+            display: inline-flex;
+
+            align-items: center;
+            justify-content: center;
+
+            min-width: 40px;
+            height: 32px;
+
+            background: #d71920;
+
+            color: white;
+
+            border-radius: 5px;
+
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+
+        .arrival-info {
+            flex: 1;
+
+            min-width: 0;
+        }
+
+
+        .destination {
+            font-size: 14px;
+            font-weight: 600;
+
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+
+        .arrival-meta {
+            font-size: 11px;
+            color: #777;
+
+            margin-top: 3px;
+        }
+
+
+        .countdown {
+            min-width: 58px;
+
+            text-align: right;
+
+            font-size: 16px;
+            font-weight: bold;
+
+            color: #222;
+        }
+
+
+        .countdown.due {
+            color: #d71920;
+        }
+
+
+        .no-arrivals {
+            padding: 8px 0;
+
+            color: #777;
+
+            font-size: 13px;
+        }
+
+        @media (max-width: 600px) {
+
+            #controls {
+                top: 10px;
+                left: 10px;
+                right: 10px;
+            }
+
+            #stopsPanel {
+                left: 10px;
+                right: 10px;
+                bottom: 10px;
+
+                width: auto;
+                max-width: none;
+
+                max-height: 55vh;
+            }
+
+            #stopsContent {
+                max-height: calc(55vh - 65px);
+            }
+
+            .destination {
+                max-width: 150px;
+            }
+        }
+    </style>
+    </head>
+
+    <body>
+
+        <div id="controls">
+
+            <div id="status">
+                Requesting your location...
+            </div>
+
+            <div class="buttons">
+
+                <button
+                    id="pickLocationButton"
+                    onclick="toggleManualLocation()">
+                    Pick location on map
+                </button>
+
+                <button
+                    id="useGeolocationButton"
+                    onclick="requestLocation()">
+                    Use my location
+                </button>
+
+                <div class="radius-control">
+                    <label for="radiusInput">
+                        Radius:
+                    </label>
+
+                    <input
+                        type="number"
+                        id="radiusInput"
+                        value="400"
+                        min="50"
+                        max="5000"
+                        step="50">
+
+                    <span>metres</span>
+
+                    <button
+                        id="updateRadiusButton"
+                        onclick="updateRadius()">
+                        Update
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+
+        <div id="map"></div>
+
+        <div id="stopsPanel">
+
+            <div id="panelHeader">
+
+                <div>
+                    <div id="panelTitle">
+                        Nearby Stops
+                    </div>
+
+                    <div id="panelSubtitle">
+                        Loading...
+                    </div>
+                </div>
+
+                <div
+                    id="closePanel"
+                    onclick="hideStopsPanel(event)">
+                    ×
+                </div>
+
+            </div>
+
+            <div id="stopsContent">
+            </div>
+
+        </div>
+
+        <script
+            src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+
+        <script>
+
+    /*
+     * 
+     * CONFIG
+     * 
+     */
+
+    const API_BASE ="http://localhost:8080";
+
+    let searchRadiusMeters = 400;
+
+    const REFRESH_INTERVAL_MS =30000;
+
+
+    /*
+     *
+     * STATE
+     * 
+     */
+
+    let map;
+
+    let userMarker = null;
+
+    let userAccuracyCircle = null;
+
+    let manualMarker = null;
+
+    let currentLatitude = null;
+
+    let currentLongitude = null;
+
+    let manualMode = false;
+
+    let stopsData = [];
+
+    /*
+     * Timestamp when the last server response was received.
+     *
+     * This is used to calculate the countdown.
+     */
+    let lastFetchTime = null;
+
+    let refreshTimer = null;
+
+
+    function startApplication() {
+
+        /*
+         * Initial London view.
+         */
+        map = L.map("map").setView(
+            [51.5074, -0.1278],
+            13
+        );
+
+
+        /*
+         * OpenStreetMap.
+         */
+        L.tileLayer(
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                maxZoom: 19,
+
+                attribution:
+                    "&copy; OpenStreetMap contributors"
+            }
+        ).addTo(map);
+
+
+        /*
+         * Listen for manual map clicks.
+         */
+        map.on(
+            "click",
+            onMapClicked
+        );
+
+
+        /*
+         * Initially request browser location.
+         */
+        requestLocation();
+    }
+    function requestLocation() {
+
+        if (!navigator.geolocation) {
+
+            setStatus(
+                "Geolocation is not supported by this browser.",
+                true
+            );
+
+            return;
+        }
+
+
+        setStatus(
+            "Requesting your location..."
+        );
+
+
+        navigator.geolocation.getCurrentPosition(
+            onLocationReceived,
+            onLocationError,
+            {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
+            }
+        );
+    }
+    function updateRadius() {
+
+    const input =
+        document.getElementById("radiusInput");
+
+    const newRadius =
+        Number(input.value);
+
+
+    if (
+        !Number.isFinite(newRadius) ||
+        newRadius < 50 ||
+        newRadius > 5000
+    ) {
+
+        setStatus(
+            "Radius must be between 50 and 5000 metres.",
+            true
+        );
+
+        return;
+    }
+
+    searchRadiusMeters =
+        newRadius;
+
+    if (
+        currentLatitude !== null &&
+        currentLongitude !== null
+    ) {
+
+        fetchNearbyStops(
+            currentLatitude,
+            currentLongitude
+        );
+
+    } else {
+
+        setStatus(
+            `Radius updated to ${newRadius} metres.`
+        );
+    }
+}
+
+    function onLocationReceived(position) {
+
+        const latitude =
+            position.coords.latitude;
+
+        const longitude =
+            position.coords.longitude;
+
+        const accuracy =
+            position.coords.accuracy;
+
+
+        /*
+         * Disable manual mode.
+         */
+        manualMode = false;
+
+        updatePickButton();
+
+
+        document.getElementById(
+            "map"
+        ).style.cursor = "";
+
+
+        /*
+         * Remove manual marker.
+         */
+        if (manualMarker) {
+
+            map.removeLayer(
+                manualMarker
+            );
+
+            manualMarker = null;
+        }
+
+
+        /*
+         * Save location.
+         */
+        currentLatitude =
+            latitude;
+
+        currentLongitude =
+            longitude;
+
+
+        /*
+         * Show the blue user marker.
+         */
+        const userIcon =
+            L.divIcon({
+                className: "",
+
+                html:
+                    '<div class="user-marker"></div>',
+
+                iconSize: [20, 20],
+
+                iconAnchor: [10, 10]
+            });
+
+
+        if (!userMarker) {
+
+            userMarker =
+                L.marker(
+                    [
+                        latitude,
+                        longitude
+                    ],
+                    {
+                        icon: userIcon
+                    }
+                ).addTo(map);
+
+        } else {
+
+            userMarker.setLatLng([
+                latitude,
+                longitude
+            ]);
+
+            userMarker.setOpacity(1);
+        }
+
+
+        userMarker.bindPopup(`
+            <strong>Your location</strong><br>
+            Latitude: ${latitude.toFixed(6)}<br>
+            Longitude: ${longitude.toFixed(6)}<br>
+            Accuracy: approximately
+            ${Math.round(accuracy)} m
+        `);
+
+
+        /*
+         * Accuracy circle.
+         */
+        if (!userAccuracyCircle) {
+
+            userAccuracyCircle =
+                L.circle(
+                    [
+                        latitude,
+                        longitude
+                    ],
+                    {
+                        radius: accuracy,
+
+                        color: "#1976d2",
+
+                        fillColor: "#1976d2",
+
+                        fillOpacity: 0.12,
+
+                        weight: 1
+                    }
+                ).addTo(map);
+
+        } else {
+
+            userAccuracyCircle.setLatLng([
+                latitude,
+                longitude
+            ]);
+
+            userAccuracyCircle.setRadius(
+                accuracy
+            );
+
+            userAccuracyCircle.setStyle({
+                opacity: 1,
+                fillOpacity: 0.12
+            });
+        }
+
+
+        /*
+         * Move map to location.
+         */
+        map.setView(
+            [
+                latitude,
+                longitude
+            ],
+            16
+        );
+
+
+        /*
+         * Get nearby stops.
+         */
+        fetchNearbyStops(
+            latitude,
+            longitude
+        );
+
+
+        /*
+         * Start refresh timer.
+         */
+        startRefreshTimer();
+    }
+
+
+    function onLocationError(error) {
+
+        let message;
+
+        switch (error.code) {
+
+            case error.PERMISSION_DENIED:
+
+                message =
+                    "Location permission denied. " +
+                    "You can pick a location manually.";
+
+                break;
+
+            case error.POSITION_UNAVAILABLE:
+
+                message =
+                    "Location unavailable. " +
+                    "You can pick a location manually.";
+
+                break;
+
+            case error.TIMEOUT:
+
+                message =
+                    "Location request timed out. " +
+                    "You can pick a location manually.";
+
+                break;
+
+            default:
+
+                message =
+                    "Unable to determine location. " +
+                    "You can pick a location manually.";
+        }
+
+
+        setStatus(
+            message,
+            true
+        );
+    }
+
+    function toggleManualLocation() {
+
+        manualMode =
+            !manualMode;
+
+
+        updatePickButton();
+
+
+        if (manualMode) {
+
+            document.getElementById(
+                "map"
+            ).style.cursor = "crosshair";
+
+
+            setStatus(
+                "Click anywhere on the map to select a location."
+            );
+
+        } else {
+
+            document.getElementById(
+                "map"
+            ).style.cursor = "";
+
+
+            setStatus(
+                "Manual location selection cancelled."
+            );
+        }
+    }
+
+
+    function updatePickButton() {
+
+        const button =
+            document.getElementById(
+                "pickLocationButton"
+            );
+
+
+        if (manualMode) {
+
+            button.textContent =
+                "✕ Cancel location selection";
+
+            button.classList.add(
+                "active"
+            );
+
+        } else {
+
+            button.textContent =
+                "📍 Pick location on map";
+
+            button.classList.remove(
+                "active"
+            );
+        }
+    }
+
+
+    /*
+     * Called when the user clicks the map while manual
+     * location selection is enabled.
+     */
+    function onMapClicked(event) {
+
+        if (!manualMode) {
+            return;
+        }
+
+
+        const latitude =
+            event.latlng.lat;
+
+        const longitude =
+            event.latlng.lng;
+
+
+        /*
+         * Save selected location.
+         */
+        currentLatitude =
+            latitude;
+
+        currentLongitude =
+            longitude;
+
+
+        /*
+         * Disable manual mode.
+         */
+        manualMode = false;
+
+        updatePickButton();
+
+
+        document.getElementById(
+            "map"
+        ).style.cursor = "";
+
+
+        /*
+         * Hide browser location marker.
+         */
+        if (userMarker) {
+
+            userMarker.setOpacity(0);
+        }
+
+
+        if (userAccuracyCircle) {
+
+            userAccuracyCircle.setStyle({
+                opacity: 0,
+                fillOpacity: 0
+            });
+        }
+
+
+        /*
+         * Create red marker.
+         */
+        const manualIcon =
+            L.divIcon({
+                className: "",
+
+                html:
+                    '<div class="manual-marker"></div>',
+
+                iconSize: [20, 20],
+
+                iconAnchor: [10, 10]
+            });
+
+
+        if (!manualMarker) {
+
+            manualMarker =
+                L.marker(
+                    [
+                        latitude,
+                        longitude
+                    ],
+                    {
+                        icon: manualIcon
+                    }
+                ).addTo(map);
+
+        } else {
+
+            manualMarker.setLatLng([
+                latitude,
+                longitude
+            ]);
+        }
+
+
+        manualMarker.bindPopup(`
+            <strong>Selected location</strong><br>
+            Latitude: ${latitude.toFixed(6)}<br>
+            Longitude: ${longitude.toFixed(6)}
+        `).openPopup();
+
+
+        /*
+         * Fetch stops.
+         */
+        fetchNearbyStops(
+            latitude,
+            longitude
+        );
+
+
+        /*
+         * Refresh arrivals.
+         */
+        startRefreshTimer();
+    }
+
+    async function fetchNearbyStops(
+        latitude,
+        longitude
+    ) {
+
+        const url =
+            API_BASE +
+            "/FindNearbyStops" +
+            "?lat=" +
+            encodeURIComponent(latitude) +
+            "&lon=" +
+            encodeURIComponent(longitude) +
+            "&radius=" +
+            searchRadiusMeters;
+
+
+        console.log(
+            "Requesting:",
+            url
+        );
+
+
+        try {
+
+            const response =
+                await fetch(url);
+
+
+            if (!response.ok) {
+
+                throw new Error(
+                    `HTTP ${response.status}`
+                );
+            }
+
+
+            const data =
+                await response.json();
+
+
+            console.log(
+                "API response:",
+                data
+            );
+            
+            if (Array.isArray(data)) {
+
+                stopsData =
+                    data;
+
+            } 
+            else if (
+                Array.isArray(data.stops)
+            ) {
+
+                stopsData =
+                    data.stops;
+
+            } else {
+                stopsData =
+                    [];
+            }
+
+
+            /*
+             * Record when this particular response
+             * arrived.
+             */
+            lastFetchTime =
+                Date.now();
+
+
+            /*
+             * Update the dialog/panel.
+             */
+            renderStopsPanel();
+
+
+            setStatus(
+                `Found ${stopsData.length} nearby stop(s). ` +
+                `Last updated ` +
+                `${new Date().toLocaleTimeString()}.`
+            );
+
+
+        } catch (error) {
+
+            console.error(
+                "API request failed:",
+                error
+            );
+
+
+            setStatus(
+                "Unable to retrieve nearby stops: " +
+                error.message,
+                true
+            );
+        }
+    }
+
+
+    /*
+     * 
+     * RENDER STOPS PANEL
+     * 
+     */
+
+    function renderStopsPanel() {
+
+        const panel =
+            document.getElementById(
+                "stopsPanel"
+            );
+
+        const content =
+            document.getElementById(
+                "stopsContent"
+            );
+
+        const subtitle =
+            document.getElementById(
+                "panelSubtitle"
+            );
+
+
+        /*
+         * Show panel.
+         */
+        panel.style.display =
+            "block";
+
+
+        /*
+         * Header information.
+         */
+        subtitle.textContent =
+            `${stopsData.length} stop(s) within ` +
+            `${searchRadiusMeters} metres`;
+
+
+        /*
+         * Clear previous content.
+         */
+        content.innerHTML = "";
+
+
+        /*
+         * No stops.
+         */
+        if (stopsData.length === 0) {
+
+            content.innerHTML = `
+                <div
+                    style="
+                        padding: 20px;
+                        text-align: center;
+                        color: #777;
+                    "
+                >
+                    No nearby stops found.
+                </div>
+            `;
+
+            return;
+        }
+
+
+        /*
+         * Render each stop.
+         */
+        stopsData.forEach(
+            (stop, stopIndex) => {
+
+                const stopCard =
+                    document.createElement(
+                        "div"
+                    );
+
+                stopCard.className =
+                    "stop-card";
+
+
+                /*
+                 * Stop header.
+                 */
+                const stopHeader =
+                    document.createElement(
+                        "div"
+                    );
+
+                stopHeader.className =
+                    "stop-header";
+
+
+                const stopName =
+                    document.createElement(
+                        "div"
+                    );
+
+                stopName.className =
+                    "stop-name";
+
+                stopName.textContent =
+                    stop.stopName ||
+                    "Unknown stop";
+
+
+                const distance =
+                    document.createElement(
+                        "div"
+                    );
+
+                distance.className =
+                    "stop-distance";
+
+
+                if (
+                    typeof stop.distanceMeters ===
+                    "number"
+                ) {
+
+                    distance.textContent =
+                        formatDistance(
+                            stop.distanceMeters
+                        );
+
+                } else {
+
+                    distance.textContent =
+                        "";
+                }
+
+
+                stopHeader.appendChild(
+                    stopName
+                );
+
+                stopHeader.appendChild(
+                    distance
+                );
+
+
+                stopCard.appendChild(
+                    stopHeader
+                );
+
+
+                /*
+                 * Arrivals.
+                 */
+                const arrivals =
+                    stop.arrivals || [];
+
+
+                if (arrivals.length === 0) {
+
+                    const noArrivals =
+                        document.createElement(
+                            "div"
+                        );
+
+                    noArrivals.className =
+                        "no-arrivals";
+
+                    noArrivals.textContent =
+                        "No upcoming arrivals.";
+
+                    stopCard.appendChild(
+                        noArrivals
+                    );
+
+                } else {
+
+                    arrivals.forEach(
+                        (arrival, arrivalIndex) => {
+
+                            createArrivalElement(
+                                stopCard,
+                                arrival,
+                                stopIndex,
+                                arrivalIndex
+                            );
+                        }
+                    );
+                }
+
+
+                content.appendChild(
+                    stopCard
+                );
+            }
+        );
+    }
+
+
+    /*
+     * CREATE ARRIVAL
+     */
+
+    function createArrivalElement(
+        parent,
+        arrival,
+        stopIndex,
+        arrivalIndex
+    ) {
+
+        const arrivalElement =
+            document.createElement(
+                "div"
+            );
+
+        arrivalElement.className =
+            "arrival";
+
+
+        /*
+         * Bus line.
+         */
+        const line =
+            document.createElement(
+                "div"
+            );
+
+        line.className =
+            "line-number";
+
+        line.textContent =
+            arrival.lineName ||
+            arrival.lineId ||
+            "?";
+
+
+        /*
+         * Arrival information.
+         */
+        const info =
+            document.createElement(
+                "div"
+            );
+
+        info.className =
+            "arrival-info";
+
+
+        const destination =
+            document.createElement(
+                "div"
+            );
+
+        destination.className =
+            "destination";
+
+        destination.textContent =
+            arrival.destinationName ||
+            "Unknown destination";
+
+
+        const meta =
+            document.createElement(
+                "div"
+            );
+
+        meta.className =
+            "arrival-meta";
+
+        meta.textContent =
+            "Platform " +
+            (
+                arrival.platformName ||
+                "-"
+            );
+
+
+        info.appendChild(
+            destination
+        );
+
+        info.appendChild(
+            meta
+        );
+
+
+        /*
+         * Countdown.
+         */
+        const countdown =
+            document.createElement(
+                "div"
+            );
+
+        countdown.className =
+            "countdown";
+
+
+        /*
+         * Save the server-provided value.
+         *
+         * Need the original value because we calculate
+         * elapsed time from lastFetchTime.
+         */
+        countdown.dataset.originalSeconds =
+            Number(
+                arrival.timeToStation || 0
+            );
+
+
+        countdown.textContent =
+            formatCountdown(
+                Number(
+                    arrival.timeToStation || 0
+                )
+            );
+
+
+        /*
+         * Build arrival row.
+         */
+        arrivalElement.appendChild(
+            line
+        );
+
+        arrivalElement.appendChild(
+            info
+        );
+
+        arrivalElement.appendChild(
+            countdown
+        );
+
+
+        parent.appendChild(
+            arrivalElement
+        );
+    }
+
+
+    /*
+     * COUNTDOWN
+     */
+
+    function updateCountdowns() {
+
+        if (!lastFetchTime) {
+            return;
+        }
+
+
+        /*
+         * Number of seconds since the API response arrived.
+         */
+        const elapsedSeconds =
+            Math.floor(
+                (
+                    Date.now() -
+                    lastFetchTime
+                ) / 1000
+            );
+
+
+        /*
+         * Find every countdown in the panel.
+         */
+        document
+            .querySelectorAll(
+                ".countdown[data-original-seconds]"
+            )
+            .forEach(
+                countdown => {
+
+                    const originalSeconds =
+                        Number(
+                            countdown.dataset
+                                .originalSeconds
+                        );
+                    const remaining =
+                        Math.max(
+                            0,
+                            originalSeconds -
+                            elapsedSeconds
+                        );
+
+
+                    countdown.textContent =
+                        formatCountdown(
+                            remaining
+                        );
+
+
+                    /*
+                     * Highlight buses that are due.
+                     */
+                    if (remaining <= 0) {
+
+                        countdown.classList.add(
+                            "due"
+                        );
+
+                    } else {
+
+                        countdown.classList.remove(
+                            "due"
+                        );
+                    }
+                }
+            );
+    }
+
+
+    function formatCountdown(seconds) {
+
+        seconds =
+            Math.max(
+                0,
+                Math.floor(seconds)
+            );
+
+
+        if (seconds <= 0) {
+
+            return "Due";
+        }
+
+
+        const minutes =
+            Math.floor(
+                seconds / 60
+            );
+
+
+        const remainingSeconds =
+            seconds % 60;
+
+
+        if (minutes === 0) {
+
+            return (
+                remainingSeconds +
+                "s"
+            );
+        }
+
+
+        return (
+            minutes +
+            "m " +
+            String(
+                remainingSeconds
+            ).padStart(2, "0") +
+            "s"
+        );
+    }
+    function formatDistance(
+        meters
+    ) {
+
+        if (meters < 1000) {
+
+            return (
+                Math.round(meters) +
+                " m"
+            );
+        }
+
+
+        return (
+            (meters / 1000)
+                .toFixed(1) +
+            " km"
+        );
+    }
+    function startRefreshTimer() {
+
+        /*
+         * Prevent multiple timers.
+         */
+        if (refreshTimer) {
+
+            clearInterval(
+                refreshTimer
+            );
+        }
+
+
+        refreshTimer =
+            setInterval(
+                () => {
+
+                    if (
+                        currentLatitude !== null &&
+                        currentLongitude !== null
+                    ) {
+
+                        fetchNearbyStops(
+                            currentLatitude,
+                            currentLongitude
+                        );
+                    }
+
+                },
+                REFRESH_INTERVAL_MS
+            );
+    }
+    function hideStopsPanel(event) {
+
+        if (event) {
+
+            event.stopPropagation();
+        }
+
+
+        document.getElementById(
+            "stopsPanel"
+        ).style.display =
+            "none";
+    }
+    function setStatus(
+        message,
+        error = false
+    ) {
+
+        const status =
+            document.getElementById(
+                "status"
+            );
+
+
+        status.textContent =
+            message;
+
+
+        status.className =
+            error
+                ? "error"
+                : "success";
+    }
+    startApplication();
+
+
+    /*
+     * Update countdowns every second.
+     */
+    setInterval(
+        updateCountdowns,
+        1000
+    );
+
+</script>
+    </body>
+</html>

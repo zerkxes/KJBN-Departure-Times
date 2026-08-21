@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"os/signal"
 	"sync"
 	"syscall"
@@ -17,10 +16,12 @@ import (
 
 var tflAPIKey string = ""
 
-func run(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer) error {
-	ctx, cancel := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
-	defer cancel()
-
+func runWithContext(
+	ctx context.Context,
+	args []string,
+	getenv func(string) string,
+	stdout io.Writer,
+) error {
 	fs := flag.NewFlagSet("myapp", flag.ContinueOnError)
 	fs.SetOutput(stdout)
 
@@ -34,13 +35,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	if port == "" {
 		port = getenv("PORT")
 		if port == "" {
-			port = "8080" // default fallback
+			port = "8080"
 		}
 	}
 
 	tflAPIKey = getenv("TFL_API_KEY")
 
-	log := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})
+	log := slog.New(
+		slog.NewJSONHandler(stdout, &slog.HandlerOptions{
+			Level: slog.LevelInfo,
+		}),
+	)
 
 	serverConfig := config{Host: "", Port: port}
 	server := newServer(log)
@@ -51,7 +56,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	}
 
 	go func() {
-		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.InfoContext(ctx, "HTTP server starting",
+			slog.String("addr", httpServer.Addr))
+
+		if err := httpServer.ListenAndServe(); err != nil &&
+			err != http.ErrServerClosed {
 			fmt.Fprintf(stdout, "error listening: %s\n", err)
 		}
 	}()
@@ -59,11 +68,38 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+
+		log.InfoContext(ctx, "shutdown signal received",
+			slog.String("reason", ctx.Err().Error()))
+
+		shutdownCtx, cancel := context.WithTimeout(
+			context.Background(),
+			10*time.Second,
+		)
 		defer cancel()
-		httpServer.Shutdown(shutdownCtx)
+
+		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+			log.ErrorContext(shutdownCtx, "HTTP server shutdown failed",
+				slog.Any("error", err))
+			return
+		}
+
+		log.InfoContext(shutdownCtx, "HTTP server stopped",
+			slog.String("reason", ctx.Err().Error()))
 	})
 
 	wg.Wait()
 	return nil
+}
+
+func run(
+	ctx context.Context,
+	args []string,
+	getenv func(string) string,
+	stdout io.Writer,
+) error {
+	ctx, cancel := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
+	return runWithContext(ctx, args, getenv, stdout)
 }

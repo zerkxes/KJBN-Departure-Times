@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const tflBaseURL = "https://api.tfl.gov.uk"
+var tflBaseURL = "https://api.tfl.gov.uk"
 
 type config struct {
 	Host string
